@@ -1,3 +1,6 @@
+@startuml 07_behavioral
+' ===== Поведенческие паттерны проекта: Observer, Command, Strategy =====
+
 ' ================== OBSERVER ==================
 package "Observer (реакция на изменения)" {
 
@@ -13,23 +16,157 @@ package "Observer (реакция на изменения)" {
   }
 
   class AutoSaveObserver <<ConcreteObserver>> {
+    -list_ : TaskList&
     +onTaskEvent(type : TaskEventType, task : Task&) : void
   }
 
   class DeadlineObserver <<ConcreteObserver>> {
+    -todayText() : string
     +onTaskEvent(type : TaskEventType, task : Task&) : void
   }
 
-  class TaskListSubject <<Subject>> {
+  class TaskList <<Subject>> {
+    -tasks_ : vector<unique_ptr<Task>>
     -observers_ : vector<TaskObserver*>
+    -nextId : int
     +subscribe(o : TaskObserver*) : void
     +unsubscribe(o : TaskObserver*) : void
-    -notifyAll(type : TaskEventType, task : Task&) : void
+    +notifyObservers(type : TaskEventType, task : Task&) : void
+    +addTask(task : unique_ptr<Task>) : int
+    +removeTask(id : int) : bool
+    +restoreTask(task : unique_ptr<Task>) : void
+    +editTask(id : int, patch : Task&) : bool
+    +find(id : int) : Task*
+    +all() : vector<unique_ptr<Task>>&
   }
 
   TaskObserver <|.. AutoSaveObserver
   TaskObserver <|.. DeadlineObserver
-  TaskListSubject o-- TaskObserver : подписчики
+  TaskList o-- TaskObserver : подписчики
 }
 
-TaskListSubject <|-- TaskList
+' ================== COMMAND ==================
+package "Command (отмена и повтор)" {
+
+  interface TaskCommand <<Command>> {
+    +{abstract} execute() : string
+    +{abstract} undo() : string
+    +{abstract} name() : string
+  }
+
+  class AddTaskCommand <<ConcreteCommand>> {
+    -id_ : int
+    +execute() : string
+    +undo() : string
+  }
+
+  class EditTaskCommand <<ConcreteCommand>> {
+    -id_ : int
+    -before_ : TaskSnapshot
+    -after_ : TaskSnapshot
+    +execute() : string
+    +undo() : string
+  }
+
+  class RemoveTaskCommand <<ConcreteCommand>> {
+    -id_ : int
+    -copy_ : unique_ptr<Task>
+    +execute() : string
+    +undo() : string
+  }
+
+  class CreateFromTemplateCommand <<ConcreteCommand>> {
+    -idx_ : size_t
+    -id_ : int
+    +execute() : string
+    +undo() : string
+  }
+
+  class CommandHistory <<Invoker>> {
+    -done_ : vector<unique_ptr<TaskCommand>>
+    -undone_ : vector<unique_ptr<TaskCommand>>
+    +run(cmd : unique_ptr<TaskCommand>) : string
+    +pushExecuted(cmd : unique_ptr<TaskCommand>) : void
+    +undo() : string
+    +redo() : string
+  }
+
+  struct TaskSnapshot {
+    +capture(t : Task*) : TaskSnapshot
+    +applyTo(t : Task*) : void
+  }
+
+  TaskCommand <|.. AddTaskCommand
+  TaskCommand <|.. EditTaskCommand
+  TaskCommand <|.. RemoveTaskCommand
+  TaskCommand <|.. CreateFromTemplateCommand
+  CommandHistory o-- TaskCommand : стек истории
+  EditTaskCommand ..> TaskSnapshot
+}
+
+' ================== STRATEGY ==================
+package "Strategy (поиск и сортировка)" {
+
+  interface SearchStrategy <<Strategy>> {
+    +{abstract} matches(task : Task&) : bool
+  }
+
+  class TagSearchStrategy <<ConcreteStrategy>> {
+    -tag_ : string
+    +matches(task : Task&) : bool
+  }
+  class PrioritySearchStrategy <<ConcreteStrategy>> {
+    -prio_ : Priority
+    +matches(task : Task&) : bool
+  }
+  class DateSearchStrategy <<ConcreteStrategy>> {
+    -date_ : string
+    +matches(task : Task&) : bool
+  }
+  class DateRangeSearchStrategy <<ConcreteStrategy>> {
+    -from_ : string
+    -to_ : string
+    +matches(task : Task&) : bool
+  }
+  class TextSearchStrategy <<ConcreteStrategy>> {
+    -text_ : string
+    +matches(task : Task&) : bool
+  }
+
+  interface SortStrategy <<Strategy>> {
+    +{abstract} earlier(a : Task&, b : Task&) : bool
+  }
+
+  class SortByDateStrategy <<ConcreteStrategy>> {
+    +earlier(a : Task&, b : Task&) : bool
+  }
+  class SortByPriorityStrategy <<ConcreteStrategy>> {
+    +earlier(a : Task&, b : Task&) : bool
+  }
+  class SortByTitleStrategy <<ConcreteStrategy>> {
+    +earlier(a : Task&, b : Task&) : bool
+  }
+
+  SearchStrategy <|.. TagSearchStrategy
+  SearchStrategy <|.. PrioritySearchStrategy
+  SearchStrategy <|.. DateSearchStrategy
+  SearchStrategy <|.. DateRangeSearchStrategy
+  SearchStrategy <|.. TextSearchStrategy
+  SortStrategy <|.. SortByDateStrategy
+  SortStrategy <|.. SortByPriorityStrategy
+  SortStrategy <|.. SortByTitleStrategy
+}
+
+' ================== СВЯЗИ МЕЖДУ ПАТТЕРНАМИ ==================
+' команды меняют список — Subject оповещает подписчиков
+AddTaskCommand ..> TaskList
+EditTaskCommand ..> TaskList
+RemoveTaskCommand ..> TaskList
+CreateFromTemplateCommand ..> TaskList
+' список использует стратегии поиска и сортировки
+TaskList ..> SearchStrategy : findBy()
+TaskList ..> SortStrategy : sortedBy()
+' фасад-Invoker запускает команды, Observer пишет в файл
+CommandHistory ..> AutoSaveObserver : изменения доходят через Observer
+
+@enduml
