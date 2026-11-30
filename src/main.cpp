@@ -16,7 +16,7 @@ int readInt() {
     return ok ? atoi(line.c_str()) : -1;
 }
 
-int main() 
+int main()
 {
     system("chcp 1251 > NUL");
 
@@ -39,7 +39,8 @@ int main()
         cout << "11 — отменить последнее действие" << endl;
         cout << "12 — повторить отменённое" << endl;
         cout << "13 — загрузить из файла старого формата" << endl;
-        cout << "14 — включить/выключить автосохранение" << endl; 
+        cout << "14 — включить/выключить автосохранение" << endl;
+        cout << "15 — демо: правка задачи не меняет шаблон" << endl;
         cout << "0 — выход" << endl;
         cout << "Ваш выбор: ";
 
@@ -202,7 +203,7 @@ int main()
             {
                 cout << facade.loadLegacy() << endl;
             }
-            else if (choice == 14) 
+            else if (choice == 14)
             {
                 cout << facade.autoSaveText() << endl;
                 int v = readInt();
@@ -212,7 +213,38 @@ int main()
                 }
                 cout << facade.setAutoSave(v == 1) << endl;
             }
-            else if (choice == 0) 
+            else if (choice == 15) {
+                vector<string> before = facade.templateTexts();
+                if (before.empty()) {
+                    cout << "Шаблонов нет." << endl;
+                    continue;
+                }
+                cout << "Шаблоны до правки:" << endl;
+                for (size_t i = 0; i < before.size(); ++i)
+                    cout << "  " << (i + 1) << " — " << before[i] << endl;
+                cout << "Какой шаблон взять: ";
+                int ti = readInt();
+                if (ti < 1 || ti >(int)before.size()) {
+                    cout << "Нет такого шаблона." << endl;
+                    continue;
+                }
+                cout << "Название новой задачи: ";
+                getline(cin, title);
+                int id = facade.addFromTemplate((size_t)(ti - 1), title);
+                cout << "Задача создана, номер " << id << "." << endl;
+
+                cout << "Новые теги для задачи через запятую: ";
+                getline(cin, tagsLine);
+                cout << facade.editTask(id, "", "", "", "", "", tagsLine) << endl;
+                cout << "Теги задачи #" << id << ": " << facade.fieldOf(id, "tags") << endl;
+
+                vector<string> after = facade.templateTexts();
+                cout << "Шаблоны после правки задачи:" << endl;
+                for (size_t i = 0; i < after.size(); ++i)
+                    cout << "  " << (i + 1) << " — " << after[i] << endl;
+                cout << "Список шаблонов не изменился — задача была копией." << endl;
+            }
+            else if (choice == 0)
             {
                 cout << "До встречи!" << endl;
                 break;
@@ -225,4 +257,5 @@ int main()
             cout << "Ошибка: " << e.what() << endl;
         }
     }
+    return 0;
 }
