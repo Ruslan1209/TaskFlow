@@ -257,5 +257,4 @@ int main()
             cout << "Ошибка: " << e.what() << endl;
         }
     }
-    return 0;
 }
