@@ -1,4 +1,3 @@
-
 #ifndef TASKCOMMAND_H
 #define TASKCOMMAND_H
 #include <string>
@@ -7,6 +6,7 @@
 #include "Task.h"
 #include "TaskList.h"
 #include "TaskBuilder.h"
+#include "TaskTemplates.h"
 using namespace std;
 
 // разбор строки тегов — та же логика, что и в фасаде
@@ -142,6 +142,34 @@ public:
     string name() const { return "удаление задачи #" + to_string(id_); }
 };
 
+// создание из шаблона (Prototype) как команда — её можно отменить
+class CreateFromTemplateCommand : public TaskCommand {
+    TaskList& list_;
+    size_t idx_;
+    string title_;
+    int id_ = 0;
+public:
+    CreateFromTemplateCommand(TaskList& list, size_t idx, const string& title)
+        : list_(list), idx_(idx), title_(title) {}
+
+    int id() const { return id_; }
+    string title() const { return title_; }
+
+    string execute() {
+        unique_ptr<Task> t = TaskTemplates::instance().createFrom(idx_);
+        if (!t) return "Нет такого шаблона.";
+        if (!title_.empty()) t->setTitle(title_);
+        id_ = list_.addTask(move(t));
+        return "Задача создана из шаблона, номер " + to_string(id_) + ".";
+    }
+    string undo() {
+        if (list_.removeTask(id_))
+            return "Отменено создание из шаблона: задача #" + to_string(id_) + " удалена.";
+        return "Не удалось отменить: задача #" + to_string(id_) + " не найдена.";
+    }
+    string name() const { return "создание из шаблона \"" + title_ + "\""; }
+};
+
 // история: стек выполненных команд и стек отменённых
 class CommandHistory {
     vector<unique_ptr<TaskCommand>> done_, undone_;
@@ -181,3 +209,4 @@ public:
     void clear() { done_.clear(); undone_.clear(); }
 };
 #endif // TASKCOMMAND_H
+ 
