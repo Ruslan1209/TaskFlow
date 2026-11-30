@@ -6,6 +6,16 @@
 #include <cstdlib>
 using namespace std;
 
+// безопасный ввод числа: буквы дают -1, а не 0 (чтобы не сработал "выход")
+int readInt() {
+    string line;
+    getline(cin, line);
+    bool ok = !line.empty();
+    for (size_t i = 0; i < line.size(); ++i)
+        if (line[i] < '0' || line[i] > '9') ok = false;
+    return ok ? atoi(line.c_str()) : -1;
+}
+
 int main() 
 {
     system("chcp 1251 > NUL");
@@ -33,9 +43,7 @@ int main()
         cout << "0 — выход" << endl;
         cout << "Ваш выбор: ";
 
-        string line;
-        if (!getline(cin, line)) break;
-        int choice = atoi(line.c_str());
+        int choice = readInt();
 
         try {
             if (choice == 1) {
@@ -44,8 +52,7 @@ int main()
                 for (size_t i = 0; i < types.size(); ++i)
                     cout << "  " << (i + 1) << " — " << types[i] << endl;
                 cout << "Тип: ";
-                getline(cin, line);
-                int ti = atoi(line.c_str());
+                int ti = readInt();
                 if (ti < 1 || ti >(int)types.size()) {
                     cout << "Нет такого типа." << endl;
                     continue;
@@ -56,8 +63,7 @@ int main()
                 cout << "Описание: ";
                 getline(cin, desc);
                 cout << "Приоритет (1 — высокий, 2 — средний, 3 — низкий): ";
-                getline(cin, line);
-                int p = atoi(line.c_str());
+                int p = readInt();
                 Priority prio = (p == 1 ? Priority::High :
                     p == 3 ? Priority::Low : Priority::Medium);
                 cout << "Дата (ГГГГ-ММ-ДД): ";
@@ -67,8 +73,7 @@ int main()
                 int interval = 0;
                 if (type == "повторяющаяся") {
                     cout << "Интервал в днях: ";
-                    getline(cin, line);
-                    interval = atoi(line.c_str());
+                    interval = readInt();
                 }
                 int id = facade.addTask(type, title, desc, prio, date, tagsLine, interval);
                 cout << "Задача создана, номер " << id << "." << endl;
@@ -83,15 +88,14 @@ int main()
                 for (size_t i = 0; i < sorts.size(); ++i)
                     cout << "  " << (i + 1) << " — " << sorts[i] << endl;
                 cout << "Сортировка: ";
-                getline(cin, line);
-                vector<string> rows = facade.allText(atoi(line.c_str()) - 1);
+                int sm = readInt();
+                vector<string> rows = facade.allText(sm - 1);
                 for (size_t i = 0; i < rows.size(); ++i)
                     cout << rows[i] << endl;
             }
             else if (choice == 3) {
                 cout << "Номер задачи: ";
-                getline(cin, line);
-                int id = atoi(line.c_str());
+                int id = readInt();
                 if (!facade.hasTask(id)) {
                     cout << "Задача не найдена." << endl;
                     continue;
@@ -115,8 +119,7 @@ int main()
             }
             else if (choice == 4) {
                 cout << "Номер задачи: ";
-                getline(cin, line);
-                cout << facade.removeTask(atoi(line.c_str())) << endl;
+                cout << facade.removeTask(readInt()) << endl;
             }
             else if (choice == 5) {
                 cout << facade.saveAll() << endl;
@@ -150,8 +153,7 @@ int main()
                 for (size_t i = 0; i < cr.size(); ++i)
                     cout << "  " << (i + 1) << " — " << cr[i] << endl;
                 cout << "Критерий: ";
-                getline(cin, line);
-                int c = atoi(line.c_str());
+                int c = readInt();
                 string v1, v2;
                 if (c == 4) {
                     cout << "Дата от (пусто — без нижней границы): ";
@@ -159,7 +161,7 @@ int main()
                     cout << "Дата до (пусто — без верхней границы): ";
                     getline(cin, v2);
                 }
-                else if (c > 0) {
+                else if (c >= 1 && c <= 5) {
                     cout << "Значение: ";
                     getline(cin, v1);
                 }
@@ -174,11 +176,14 @@ int main()
                 for (size_t i = 0; i < tmpls.size(); ++i)
                     cout << "  " << (i + 1) << " — " << tmpls[i] << endl;
                 cout << "Шаблон: ";
-                getline(cin, line);
-                int ti = atoi(line.c_str());
+                int ti = readInt();
+                if (ti < 1 || ti >(int)tmpls.size()) {
+                    cout << "Нет такого шаблона." << endl;
+                    continue;
+                }
                 cout << "Название новой задачи: ";
                 getline(cin, title);
-                int id = facade.addFromTemplate(ti - 1, title);
+                int id = facade.addFromTemplate((size_t)(ti - 1), title);
                 cout << "Задача создана, номер " << id << "." << endl;
             }
             else if (choice == 10) {
@@ -199,10 +204,13 @@ int main()
             }
             else if (choice == 14) 
             {
-            cout << facade.autoSaveText() << endl;
-            int v;
-            cin >> v;
-            cout << facade.setAutoSave(v == 1) << endl;
+                cout << facade.autoSaveText() << endl;
+                int v = readInt();
+                if (v != 0 && v != 1) {
+                    cout << "Введите 1 (включить) или 0 (выключить)." << endl;
+                    continue;
+                }
+                cout << facade.setAutoSave(v == 1) << endl;
             }
             else if (choice == 0) 
             {
