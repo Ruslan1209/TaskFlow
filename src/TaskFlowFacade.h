@@ -190,19 +190,26 @@ public:
     string loadAll() {
         AppSettings& s = AppSettings::instance();
         unique_ptr<ITaskStorage> st = s.factory().createTaskStorage();
+        // на время загрузки отключаем автосохранение:
+        // иначе каждый addTask внутри load перезапишет файл, который мы читаем
+        if (autoSaveOn_) list_.unsubscribe(autoSave_);
         list_.clear();
         history_.clear();   // после загрузки история прошлого списка не имеет смысла
         int n = st->load(list_, s.getPathToFile());
+        if (autoSaveOn_) list_.subscribe(autoSave_);
         if (n < 0) return "Не удалось открыть файл: " + s.getPathToFile();
         return "Загружено задач: " + to_string(n) + ". Номера пересчитаны заново.";
     }
 
     // --- пункт 13: Adapter — загрузка старого формата ---
     string loadLegacy() {
+        // та же защита: во время загрузки автосохранение выключаем
+        if (autoSaveOn_) list_.unsubscribe(autoSave_);
         list_.clear();
         history_.clear();
         LegacyFileAdapter adapter;
         int n = adapter.load(list_, "todo_old.txt");
+        if (autoSaveOn_) list_.subscribe(autoSave_);
         if (n < 0) return "Не удалось открыть файл: todo_old.txt";
         return "Загружено из старого формата задач: " + to_string(n) + ".";
     }
@@ -314,13 +321,17 @@ public:
         return out;
     }
 
+    // --- пункт 9: теперь «Создать из шаблона» — это Command, её можно отменить ---
     int addFromTemplate(size_t idx, const string& title) {
         if (title.empty())
             throw invalid_argument("Название не может быть пустым.");
-        unique_ptr<Task> t = TaskTemplates::instance().createFrom(idx);
-        if (!t) throw invalid_argument("Нет такого шаблона.");
-        t->setTitle(title);
-        return list_.addTask(move(t));
+        if (idx >= TaskTemplates::instance().names().size())
+            throw invalid_argument("Нет такого шаблона.");
+        unique_ptr<CreateFromTemplateCommand> cmd(
+            new CreateFromTemplateCommand(list_, idx, title));
+        CreateFromTemplateCommand* raw = cmd.get();
+        history_.run(move(cmd));
+        return raw->id();
     }
 
     // --- пункт 10: импорт (Adapter) ---
