@@ -37,3 +37,48 @@ public:
 class InProgressState : public TaskStatus {
 public:
     string name() const { return "В работе"; }
+    int code() const { return 1; }
+    string start(Task& t) const;
+    string complete(Task& t) const;
+    string reopen(Task& t) const;
+    string markOverdue(Task& t) const;
+};
+
+class DoneState : public TaskStatus {
+public:
+    string name() const { return "Готова"; }
+    int code() const { return 2; }
+    string start(Task& t) const;
+    string complete(Task& t) const;
+    string reopen(Task& t) const;
+    string markOverdue(Task& t) const;
+};
+
+class OverdueState : public TaskStatus {
+public:
+    string name() const { return "Просрочена"; }
+    int code() const { return 3; }
+    string start(Task& t) const;
+    string complete(Task& t) const;
+    string reopen(Task& t) const;
+    string markOverdue(Task& t) const;
+};
+
+// единственные экземпляры каждого состояния — состояния не хранят данных,
+// поэтому все задачи пользуются одними и теми же объектами
+inline TaskStatus* newState() { static NewState s; return &s; }
+inline TaskStatus* inProgressState() { static InProgressState s; return &s; }
+inline TaskStatus* doneState() { static DoneState s; return &s; }
+inline TaskStatus* overdueState() { static OverdueState s; return &s; }
+
+// превращает число из файла в объект-статус. switch здесь, а не в классе
+// задачи: загрузка — служебное место, задача о числах не знает
+inline TaskStatus* statusByCode(int c) {
+    switch (c) {
+        case 1: return inProgressState();
+        case 2: return doneState();
+        case 3: return overdueState();
+        default: return newState();
+    }
+}
+#endif // TASKSTATUS_H
