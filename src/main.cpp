@@ -1,5 +1,5 @@
 // Egednewnik
-
+#include <windows.h>
 #include <iostream>
 #include <string>
 #include "TaskFlowFacade.h"
@@ -18,7 +18,10 @@ int readInt() {
 
 int main()
 {
-    system("chcp 1251 > NUL");
+    //system("chcp 1251 > NUL");
+
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
 
     TaskFlowFacade facade;
     string line;
