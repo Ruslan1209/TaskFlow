@@ -69,6 +69,7 @@ public:
         AppSettings::instance().loadSettings();
         storage_ = makeStorage();
         autoSave_ = new AutoSaveObserver(list_);
+        autoSave_->setStorage(storage_.get());   // автосохранение через общий прокси
         deadline_ = new DeadlineObserver();
         list_.subscribe(deadline_);
         autoSaveOn_ = AppConfig::instance().getAutoSave();
@@ -240,6 +241,7 @@ public:
         AppSettings::instance().setFormat(f);
         AppSettings::instance().saveSettings();
         storage_ = makeStorage();   // новый формат — новое хранилище, кэш сброшен
+        autoSave_->setStorage(storage_.get());   // наблюдатель переключаем на новый прокси
         return "Формат изменён на " + f + ".";
     }
     string setPath(const string& p) {
@@ -247,6 +249,7 @@ public:
         AppSettings::instance().setPathToFile(p);
         AppSettings::instance().saveSettings();
         storage_ = makeStorage();   // другой файл — старый кэш больше не имеет смысла
+        autoSave_->setStorage(storage_.get());   // наблюдатель переключаем на новый прокси
         return "Путь изменён.";
     }
 
