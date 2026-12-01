@@ -17,6 +17,7 @@
 #include "TaskCommand.h"
 #include "LegacyFileAdapter.h"
 #include "TaskStatusCommand.h"
+#include "CachedStorageProxy.h"
 
 using namespace std;
 
@@ -28,6 +29,9 @@ class TaskFlowFacade {
     DeadlineObserver* deadline_;
     CommandHistory history_;
     bool autoSaveOn_;
+    // Proxy: одно общее хранилище на всю жизнь фасада.
+    // Первый load() читает файл один раз, дальше — из кэша.
+    unique_ptr<ITaskStorage> storage_;
 
     static vector<string> splitTags(const string& line) {
         return splitTagsList(line);
@@ -51,9 +55,19 @@ class TaskFlowFacade {
         return os.str();
     }
 
+    // Proxy: собираем хранилище через фабрику и оборачиваем в кэширующий прокси.
+    // Вызывается при создании фасада и при смене формата/пути —
+    // новый прокси начинается с пустым кэшем, устаревших строк не останется.
+    unique_ptr<ITaskStorage> makeStorage() const {
+        AppSettings& s = AppSettings::instance();
+        return unique_ptr<ITaskStorage>(
+            new CachedStorageProxy(s.factory().createTaskStorage()));
+    }
+
 public:
     TaskFlowFacade() {
         AppSettings::instance().loadSettings();
+        storage_ = makeStorage();
         autoSave_ = new AutoSaveObserver(list_);
         deadline_ = new DeadlineObserver();
         list_.subscribe(deadline_);
@@ -180,24 +194,22 @@ public:
         return history_.run(move(cmd));
     }
 
-    // --- пункты 5 и 6 ---
+    // --- пункты 5 и 6: save/load через общий прокси ---
     string saveAll() {
         AppSettings& s = AppSettings::instance();
-        unique_ptr<ITaskStorage> st = s.factory().createTaskStorage();
-        if (st->save(list_, s.getPathToFile()))
+        if (storage_->save(list_, s.getPathToFile()))
             return "Сохранено в " + s.getPathToFile() + " (формат " + s.getFormat() + ").";
         return "Не удалось открыть файл для записи: " + s.getPathToFile();
     }
 
     string loadAll() {
         AppSettings& s = AppSettings::instance();
-        unique_ptr<ITaskStorage> st = s.factory().createTaskStorage();
         // на время загрузки отключаем автосохранение:
         // иначе каждый addTask внутри load перезапишет файл, который мы читаем
         if (autoSaveOn_) list_.unsubscribe(autoSave_);
         list_.clear();
         history_.clear();   // после загрузки история прошлого списка не имеет смысла
-        int n = st->load(list_, s.getPathToFile());
+        int n = storage_->load(list_, s.getPathToFile());
         if (autoSaveOn_) list_.subscribe(autoSave_);
         if (n < 0) return "Не удалось открыть файл: " + s.getPathToFile();
         return "Загружено задач: " + to_string(n) + ". Номера пересчитаны заново.";
@@ -227,12 +239,14 @@ public:
             return "Неверный формат, допустимы только txt и csv. Настройка не изменена.";
         AppSettings::instance().setFormat(f);
         AppSettings::instance().saveSettings();
+        storage_ = makeStorage();   // новый формат — новое хранилище, кэш сброшен
         return "Формат изменён на " + f + ".";
     }
     string setPath(const string& p) {
         if (p.empty()) return "Путь не может быть пустым.";
         AppSettings::instance().setPathToFile(p);
         AppSettings::instance().saveSettings();
+        storage_ = makeStorage();   // другой файл — старый кэш больше не имеет смысла
         return "Путь изменён.";
     }
 
@@ -347,7 +361,7 @@ public:
         }
         return out;
     }
-    
+
     // --- ДЗ-8: статусы через State. Смена статуса — только через команду ---
     string statusActionsText() const 
     {
