@@ -26,7 +26,7 @@ cmake --build build --config Debug
 ## Запуск
 
 После сборки в Visual Studio исполняемый файл лежит в
-`out/build/x64-Debug/task_manager.exe`.
+`build\Debug\task_manager.exe`.
 
 Перед первым запуском в консоли Windows выполните `chcp 65001`,
 чтобы русский текст отображался корректно.
