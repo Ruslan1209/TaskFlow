@@ -1,14 +1,16 @@
 @startuml 04_deployment
-title Диаграмма развертывания TaskFlow
+title Диаграмма развертывания TaskFlow (ДЗ-8)
 
 node "Компьютер пользователя" as PC {
   node "ОС: Windows / Linux" as OS {
     artifact "task_manager\n(исполняемый файл)" as Exe
-    artifact "tasks.csv\n(файл задач)" as Tasks
-    artifact "settings.ini\n(файл настроек)" as Cfg
+    artifact "tasks.txt / tasks.csv\n(файл задач — имя и формат\nзадаются в настройках)" as Tasks
+    artifact "settings.txt\n(файл настроек)" as Cfg
+    artifact "todo_old.txt\n(файл старого формата\nдля импорта)" as Legacy
   }
 }
 
 Exe --> Tasks : файловый ввод-вывод\n(локальный диск)
-Exe --> Cfg : чтение формата хранилища\n(локальный диск)
+Exe --> Cfg : чтение настроек:\nформат хранилища и путь к файлу задач
+Exe --> Legacy : импорт старого формата\n(Adapter), пункт 13
 @enduml
