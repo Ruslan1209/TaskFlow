@@ -12,15 +12,22 @@
 using namespace std;
 
 // Подписчик 1: автосохранение после каждого изменения списка.
-// Механизм тот же, что у пункта 5 меню: фабрика из настроек + текущий путь.
+// Пишет через общий прокси, который назначает фасад: тот же объект,
+// что и пункты «Сохранить»/«Загрузить», поэтому кэш прокси согласован с диском.
 class AutoSaveObserver : public TaskObserver {
     TaskList& list_;
+    ITaskStorage* storage_;   // не владеет: прокси принадлежит фасаду
 public:
-    explicit AutoSaveObserver(TaskList& list) : list_(list) {}
+
+    explicit AutoSaveObserver(TaskList& list) : list_(list), storage_(nullptr) {}
+    // общий прокси назначает фасад: автосохранение идёт тем же объектом,
+    // что и пункты «Сохранить»/«Загрузить», и кэш прокси сбрасывается честно
+    void setStorage(ITaskStorage* st) { storage_ = st; }
+
     void onTaskEvent(TaskEventType type, const Task& task) {
         AppSettings& s = AppSettings::instance();
-        unique_ptr<ITaskStorage> st = s.factory().createTaskStorage();
-        if (st->save(list_, s.getPathToFile()))
+        if (!storage_) return;   // прокси ещё не назначен — сохранять некому
+        if (storage_->save(list_, s.getPathToFile()))
             cout << "(автосохранение: " << s.getPathToFile() << ")\n";
         else
             cout << "(автосохранение не удалось: " << s.getPathToFile() << ")\n";
