@@ -1,23 +1,44 @@
 @startuml 04_component
-title Компонентная диаграмма TaskFlow
+title Компонентная диаграмма TaskFlow (ДЗ-8)
 
 component "Консольное меню\n(main.cpp)" as Menu
-component "Ядро задач\n(TaskList, Task,\nSimpleTask, DeadlineTask,\nRecurringTask, TaskFactory)" as Core
-component "Поиск\n(TaskFilter)" as Search
-component "Хранилище\n(ITaskStorage, TxtTaskStorage,\nCsvTaskStorage)" as Storage
+component "Фасад TaskFlow\n(TaskFlowFacade, CommandHistory,\nTaskCommand и команды)" as Facade
+component "Ядро задач\n(TaskList, Task, SimpleTask,\nDeadlineTask, RecurringTask,\nTaskFactory, TaskBuilder)" as Core
+component "Статусы (State)\n(TaskStatus, NewState,\nInProgressState, DoneState,\nOverdueState)" as States
+component "Поиск и сортировка (Strategy)\n(SearchStrategy и наследники,\nSortStrategy и наследники)" as Search
+component "Наблюдатели (Observer)\n(AutoSaveObserver,\nDeadlineObserver)" as Observers
+component "Хранилище (Proxy + Factory)\n(ITaskStorage, CachedStorageProxy,\nTxtTaskStorage, CsvTaskStorage,\nStorageFactory)" as Storage
+component "Импорт старого формата (Adapter)\n(LegacyTodo, LegacyTodoAdapter,\nLegacyFileAdapter)" as Legacy
 
 interface "ITaskList" as IL
 interface "ITaskStorage" as IS
+interface "ITaskObserver" as IO
 
 Core -up- IL : предоставляет
 Storage -up- IS : предоставляет
+Observers -up- IO : реализует
 
-Menu ..> IL : использует
-Search ..> IL : использует
-Menu ..> IS : использует
+Menu ..> Facade : вызывает пункты меню
+Facade ..> IL : список задач
+Facade ..> IS : сохранение и загрузка
+Facade ..> Search : поиск и сортировка
+Facade ..> Legacy : пункт «импорт из старого формата»
+Core ..> States : статус задачи
+Core ..> IO : уведомления наблюдателей
+Observers ..> IS : автосохранение через прокси
 
 note bottom of IS
   save(list, path) : bool
   load(list, path) : int
+end note
+note bottom of Facade
+  единая дверь меню во внутренние
+  подсистемы: каждое изменение проходит
+  через команду и попадает в историю
+end note
+note as N1
+  CachedStorageProxy оборачивает
+  Txt/Csv-хрилище: кэширует первую
+  загрузку, экономит чтения файла
 end note
 @enduml
