@@ -1,3 +1,4 @@
+
 @startuml
 title Диаграмма состояний задачи (паттерн State)
 
@@ -10,28 +11,28 @@ skinparam ArrowColor #2E86C1
 skinparam ArrowFontSize 12
 skinparam titleFontSize 16
 
-state "Новая" as New
-state "В работе" as InWork
-state "Готова" as Done
-state "Просрочена" as Overdue
+state "Новая\n(NewState)" as New
+state "В работе\n(InProgressState)" as InWork
+state "Готова\n(DoneState)" as Done
+state "Просрочена\n(OverdueState)" as Overdue
 
 [*] --> New
 
-New --> InWork : начать (1)
-InWork --> Done : выполнить (2)
-Done --> InWork : вернуть в работу (3)
+New --> InWork : start() — начать (1)
+InWork --> Done : complete() — выполнить (2)
+Done --> InWork : reopen() — вернуть в работу (3)
 
-New --> Overdue : просрочить (4)
-InWork --> Overdue : просрочить (4)
+New --> Overdue : markOverdue() — просрочить (4)
+InWork --> Overdue : markOverdue() — просрочить (4)
 
-Overdue --> InWork : начать (1)
-Overdue --> Done : выполнить (2)
+Overdue --> InWork : start() — начать (1)
+Overdue --> Done : complete() — выполнить (2)
 
 ' Запрещённые переходы - отказ без смены состояния
-New -[#red,dashed]-> Done : ОТКАЗ: выполнить
-Done -[#red,dashed]-> Overdue : ОТКАЗ: просрочить
-Overdue -[#red,dashed]-> New : ОТКАЗ: вернуть
-InWork -[#red,dashed]-> New : ОТКАЗ: начать
+New -[#red,dashed]-> Done : ОТКАЗ: complete()
+Done -[#red,dashed]-> Overdue : ОТКАЗ: markOverdue()
+Overdue -[#red,dashed]-> New : ОТКАЗ: reopen()
+InWork -[#red,dashed]-> New : ОТКАЗ: start()
 
 note bottom of Done
     Недопустимый переход не меняет
