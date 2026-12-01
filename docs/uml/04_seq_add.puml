@@ -1,33 +1,50 @@
 @startuml 04_seq_add
-title Диаграмма последовательности: "Добавить задачу"
+title Диаграмма последовательности: "Добавить задачу" (ДЗ-7/8: через Command)
 
 actor Пользователь as U
 participant ":Menu\n(main.cpp)" as M
-participant "f: TaskFactory" as F
-participant "t: Task" as T
-participant ":TaskList" as L
-participant "s: ITaskStorage" as S
+participant "facade: TaskFlowFacade\n<<Facade>>" as F
+participant "cmd: AddTaskCommand\n<<ConcreteCommand>>" as C
+participant "b: TaskBuilder\n<<Builder>>" as B
+participant "f: TaskFactory\n<<Factory>>" as Fa
+participant "list: TaskList\n<<Receiver>>" as L
+participant "obs: AutoSaveObserver\n<<ConcreteObserver>>" as O
+participant "proxy: CachedStorageProxy\n<<Proxy>>" as P
 
 U -> M : выбрать пункт «Добавить задачу»
 activate M
 M -> M : ввод названия, типа, описания,\nдаты, приоритета, тегов
+M -> F : addTask(тип, название, описание,\nдата, приоритет, теги, интервал)
+
+F -> C : new AddTaskCommand(...)
+F -> Fa : create(тип)
+Fa --> C : прототип задачи
+C -> B : builder для типа
+B -> B : title/desc/date/priority/tags
 alt [данные верные: название не пустое,\nприоритет 1..3, дата в формате ДД.ММ.ГГГГ]
-  M -> F : create(тип)
-  F --> M : t : Task
-  M -> T : setTitle(название)
-  M -> T : setDescription(описание)
-  M -> T : setDate(дата)
-  M -> T : setPriority(приоритет)
-  M -> T : setTags(теги)
-  M -> L : addTask(t)
+  C -> B : build()
+  B --> C : задача : unique_ptr<Task>
+  C -> L : addTask(задача)
   activate L
-  L --> M : задача принята
+  L --> C : id задачи
+  L -> O : onTaskEvent(Added, задача)
+  O -> P : save(список, путь)
+  P --> O : истина (автосохранение выполнено)
   deactivate L
-  M -> S : save(список, путь к файлу)
-  S --> M : истина
+  C --> F : результат
+  F --> M : номер задачи N
   M --> U : «Задача создана, номер N»
-else [ошибка: пустое название]
-  M --> U : «Ошибка: название не может быть пустым»
+else [ошибка: пустое название или плохие данные]
+  B --> C : исключение (Builder бросает до записи)
+  C --> F : «Название не может быть пустым»
+  F --> M : сообщение об ошибке
+  M --> U : вывод ошибки
 end
 deactivate M
+
+note over C, F
+  Команда попадает в CommandHistory (run()):
+  создание задачи можно отменить (undo),
+  история хранит выполненные команды.
+end note
 @enduml
