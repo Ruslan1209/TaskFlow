@@ -1,6 +1,7 @@
 @startuml 04_class_implementation
-title Диаграмма классов: реализация (ДЗ-4)
+title Диаграмма классов: реализация (ДЗ-8)
 
+scale 0.5
 hide circle
 skinparam classAttributeIconSize 0
 
@@ -15,6 +16,7 @@ package "Модель: задачи" {
     New
     InProgress
     Done
+    Overdue
   }
 
   class Task {
@@ -24,6 +26,7 @@ package "Модель: задачи" {
     - date : string
     - priority : Priority
     - status : Status
+    - stateObj : TaskStatus*
     - tags : vector<string>
     + getId() : int
     + setId(newId : int) : void
@@ -37,6 +40,11 @@ package "Модель: задачи" {
     + setPriority(p : Priority) : void
     + getStatus() : Status
     + setStatus(s : Status) : void
+    + start() : string
+    + complete() : string
+    + reopen() : string
+    + markOverdue() : string
+    + clone() : unique_ptr<Task>
     + getTags() : vector<string>
     + setTags(t : vector<string>) : void
     + typeName() : string
@@ -48,11 +56,13 @@ package "Модель: задачи" {
 
   class SimpleTask {
     + typeName() : string
+    + clone() : unique_ptr<Task>
   }
 
   class DeadlineTask {
     + typeName() : string
     + extraInfo() : string
+    + clone() : unique_ptr<Task>
   }
 
   class RecurringTask {
@@ -61,23 +71,57 @@ package "Модель: задачи" {
     + setInterval(n : int) : void
     + typeName() : string
     + extraInfo() : string
+    + clone() : unique_ptr<Task>
+  }
+}
+
+package "Статусы задачи (State)" {
+  abstract class TaskStatus <<State>> {
+    +name() : string
+    +code() : int
+    +start(t : Task&) : string
+    +complete(t : Task&) : string
+    +reopen(t : Task&) : string
+    +markOverdue(t : Task&) : string
+  }
+  class NewState {
+    +name() : string
+    +code() : int
+  }
+  class InProgressState {
+    +name() : string
+    +code() : int
+  }
+  class DoneState {
+    +name() : string
+    +code() : int
+  }
+  class OverdueState {
+    +name() : string
+    +code() : int
   }
 }
 
 package "Список, фильтр, сервис" {
   class TaskList {
     - tasks_ : vector<unique_ptr<Task>>
+    - observers : vector<TaskObserver*>
     - nextId : int
     + addTask(task : unique_ptr<Task>) : int
     + editTask(id : int, patch : const Task&) : bool
     + find(id : int) : Task*
     + removeTask(id : int) : bool
+    + restoreTask(task : unique_ptr<Task>) : void
     + clear() : void
     + nextTaskId() : int
     + bumpNextTaskId(v : int) : void
     + all() : const vector<unique_ptr<Task>>&
+    + findBy(s : const SearchStrategy&) : vector<Task*>
     + findBy(filter : const TaskFilter&) : vector<Task*>
-    + sortedByDate() : vector<Task*>
+    + sortedBy(s : const SortStrategy&) : vector<Task*>
+    + subscribe(o : TaskObserver*) : void
+    + unsubscribe(o : TaskObserver*) : void
+    + notifyObservers(type : TaskEventType, t : const Task&) : void
   }
 
   class TaskFilter {
@@ -97,6 +141,86 @@ package "Список, фильтр, сервис" {
     + addTask(title : string, priority : int) : bool
     + removeTask(id : int) : bool
     + setTaskList(list : TaskList*) : void
+  }
+}
+
+package "Поиск и сортировка (Strategy)" {
+  interface SearchStrategy <<Strategy>> {
+    + matches(t : const Task&) : bool
+  }
+  class TagSearchStrategy {
+    - tag_ : string
+    + matches(t : const Task&) : bool
+  }
+  class DateSearchStrategy {
+    - date_ : string
+    + matches(t : const Task&) : bool
+  }
+  class DateRangeSearchStrategy {
+    - from_ : string
+    - to_ : string
+    + matches(t : const Task&) : bool
+  }
+  class TextSearchStrategy {
+    - query_ : string
+    + matches(t : const Task&) : bool
+  }
+  class PrioritySearchStrategy {
+    - priority_ : Priority
+    + matches(t : const Task&) : bool
+  }
+  interface SortStrategy <<Strategy>> {
+    + compare(a : const Task&, b : const Task&) : bool
+  }
+  class SortByDateStrategy
+  class SortByPriorityStrategy
+}
+
+package "Наблюдатели (Observer)" {
+  enum TaskEventType {
+    Added
+    Removed
+    Changed
+  }
+  interface TaskObserver <<Observer>> {
+    + onTaskEvent(type : TaskEventType, t : const Task&) : void
+  }
+  class AutoSaveObserver <<ConcreteObserver>> {
+    - storage : ITaskStorage*
+    - enabled : bool
+    + setStorage(s : ITaskStorage*) : void
+    + setEnabled(v : bool) : void
+    + onTaskEvent(type : TaskEventType, t : const Task&) : void
+  }
+  class DeadlineObserver <<ConcreteObserver>> {
+    + onTaskEvent(type : TaskEventType, t : const Task&) : void
+  }
+}
+
+package "Команды (Command)" {
+  interface TaskCommand <<Command>> {
+    + execute() : string
+    + undo() : string
+    + name() : string
+  }
+  class CommandHistory <<Invoker>> {
+    - done : vector<unique_ptr<TaskCommand>>
+    - undone : vector<unique_ptr<TaskCommand>>
+    + run(cmd : unique_ptr<TaskCommand>) : string
+    + undo() : string
+    + redo() : string
+    + canUndo() : bool
+    + canRedo() : bool
+  }
+  class AddTaskCommand <<ConcreteCommand>>
+  class EditTaskCommand <<ConcreteCommand>>
+  class RemoveTaskCommand <<ConcreteCommand>>
+  class CreateFromTemplateCommand <<ConcreteCommand>>
+  class ChangeStatusCommand <<ConcreteCommand>> {
+    - list : TaskList*
+    - id : int
+    - action : int
+    - before_ : Status
   }
 }
 
@@ -127,6 +251,37 @@ package "Фабрика задач (Factory Method)" {
   }
 }
 
+package "Сборка задачи (Builder)" {
+  class TaskBuilder <<Builder>> {
+    - type_ : string
+    - title_ : string
+    - description_ : string
+    - date_ : string
+    - priority_ : int
+    - tags_ : vector<string>
+    - interval_ : int
+    + forType(t : string) : TaskBuilder&
+    + title(s : string) : TaskBuilder&
+    + description(s : string) : TaskBuilder&
+    + date(d : string) : TaskBuilder&
+    + priority(p : int) : TaskBuilder&
+    + tags(v : vector<string>) : TaskBuilder&
+    + interval(n : int) : TaskBuilder&
+    + build() : unique_ptr<Task>
+  }
+}
+
+package "Шаблоны задач (Prototype)" {
+  class TaskTemplates <<Singleton, Prototype>> {
+    - templates : vector<unique_ptr<Task>>
+    + instance() : TaskTemplates&
+    + addTemplate(t : unique_ptr<Task>) : void
+    + count() : int
+    + describe(i : int) : string
+    + createFrom(i : int) : unique_ptr<Task>
+  }
+}
+
 package "Хранилище задач" {
   interface ITaskStorage {
     + save(list : const TaskList&, path : string) : bool
@@ -139,6 +294,13 @@ package "Хранилище задач" {
   }
 
   class CsvTaskStorage {
+    + save(list : const TaskList&, path : string) : bool
+    + load(list : TaskList&, path : string) : int
+  }
+
+  class CachedStorageProxy <<Proxy>> {
+    - inner : unique_ptr<ITaskStorage>
+    - cached : bool
     + save(list : const TaskList&, path : string) : bool
     + load(list : TaskList&, path : string) : int
   }
@@ -181,6 +343,21 @@ package "Семейство хранилищ (Abstract Factory)" {
   }
 }
 
+package "Импорт старого формата (Adapter)" {
+  class LegacyTodo <<Adaptee>> {
+    + getAll() : vector<LegacyRecord>
+  }
+  class LegacyTodoAdapter <<Adapter>> {
+    - legacy : LegacyTodo
+    + importAll() : vector<unique_ptr<Task>>
+    + save(list : const TaskList&, path : string) : bool
+    + load(list : TaskList&, path : string) : int
+  }
+  class LegacyFileAdapter <<Adapter>> {
+    + load(list : TaskList&, path : string) : int
+  }
+}
+
 package "Настройки приложения (Singleton)" {
   class AppSettings <<Singleton>> {
     - pathToFile : string
@@ -196,9 +373,74 @@ package "Настройки приложения (Singleton)" {
   }
 }
 
+package "Фасад приложения" {
+  class TaskFlowFacade <<Facade>> {
+    - list_ : TaskList
+    - history_ : CommandHistory
+    - storage_ : unique_ptr<ITaskStorage>
+    - autoSave : bool
+    + addTask(тип, название, описание, дата, приоритет, теги) : int
+    + addFromTemplate(i : int) : int
+    + editTask(id, ...) : string
+    + removeTask(id : int) : string
+    + changeStatus(id : int, action : int) : string
+    + searchByTag(tag : string) : vector<Task*>
+    + searchByDate(date : string) : vector<Task*>
+    + searchByText(text : string) : vector<Task*>
+    + searchByPriority(p : int) : vector<Task*>
+    + searchByRange(from, to : string) : vector<Task*>
+    + showAll() : vector<Task*>
+    + saveAll() : string
+    + loadAll() : string
+    + importLegacy() : string
+    + enableAutoSave(v : bool) : void
+    + setStorageFormat(format : string) : string
+    + undo() : string
+    + redo() : string
+  }
+}
+
+' --- наследование моделей ---
 Task <|-- SimpleTask
 Task <|-- DeadlineTask
 Task <|-- RecurringTask
+
+' --- State ---
+TaskStatus <|-- NewState
+TaskStatus <|-- InProgressState
+TaskStatus <|-- DoneState
+TaskStatus <|-- OverdueState
+Task o-- TaskStatus : stateObj
+Task ..> TaskStatus : start()/complete()/reopen()/markOverdue()
+Task ..> Status
+Task ..> Priority
+TaskFilter ..> Priority
+
+' --- Strategy ---
+TaskList ..> SearchStrategy : findBy()
+TaskList ..> SortStrategy : sortedBy()
+SearchStrategy ..> Task : matches()
+TaskFilter ..> Task : matches()
+SortStrategy ..> Task : compare()
+
+' --- Observer ---
+TaskObserver <|.. AutoSaveObserver
+TaskObserver <|.. DeadlineObserver
+TaskList o-- TaskObserver : подписчики
+TaskList ..> TaskEventType : события
+AutoSaveObserver ..> ITaskStorage : автосохранение
+
+' --- Command ---
+TaskCommand <|.. AddTaskCommand
+TaskCommand <|.. EditTaskCommand
+TaskCommand <|.. RemoveTaskCommand
+TaskCommand <|.. CreateFromTemplateCommand
+TaskCommand <|.. ChangeStatusCommand
+CommandHistory o-- TaskCommand : история команд
+ChangeStatusCommand ..> TaskList : find()
+ChangeStatusCommand ..> TaskStatus : решение принимает состояние
+
+' --- Factory ---
 TaskCreator <|.. SimpleTaskCreator
 TaskCreator <|.. DeadlineTaskCreator
 TaskCreator <|.. RecurringTaskCreator
@@ -208,11 +450,18 @@ SimpleTaskCreator ..> SimpleTask : создаёт
 DeadlineTaskCreator ..> DeadlineTask : создаёт
 RecurringTaskCreator ..> RecurringTask : создаёт
 
+' --- Builder и Prototype ---
+TaskBuilder ..> Task : собирает
+TaskBuilder ..> TaskFactory : тип задачи
+TaskTemplates o-- Task : шаблоны
+Task ..> Task : clone() = Prototype
+
+' --- список, фильтр, сервис ---
 TaskList *-- Task : владеет задачами
-TaskList ..> TaskFilter : findBy()
-TaskFilter ..> Task : matches()
+TaskList ..> TaskFilter : findBy(filter)
 TaskService o-- TaskList : указатель на список
 
+' --- хранилища ---
 IStorageFactory <|.. TxtStorageFactory
 IStorageFactory <|.. CsvStorageFactory
 ITaskStorage <|.. TxtTaskStorage
@@ -221,11 +470,30 @@ ISettingsStorage <|.. TxtSettingsStorage
 ISettingsStorage <|.. CsvSettingsStorage
 IStorageFactory ..> ITaskStorage : создаёт
 IStorageFactory ..> ISettingsStorage : создаёт
-ITaskStorage ..> Task : save/load
+ITaskStorage ..> TaskList : save/load
 ITaskStorage ..> TaskFactory : восстанавливает по типу
+CachedStorageProxy ..|> ITaskStorage
+CachedStorageProxy o-- ITaskStorage : оборачивает
+CachedStorageProxy ..> TaskList : кэширует загрузку
+
+' --- Adapter ---
+LegacyTodoAdapter ..|> ITaskStorage
+LegacyFileAdapter ..|> ITaskStorage
+LegacyTodoAdapter o-- LegacyTodo : адаптирует
+LegacyTodoAdapter ..> Task : создаёт из записей
+LegacyFileAdapter ..> TaskList : load()
+
+' --- Фасад ---
+TaskFlowFacade *-- TaskList
+TaskFlowFacade *-- CommandHistory
+TaskFlowFacade o-- ITaskStorage : storage_
+TaskFlowFacade ..> TaskFactory
+TaskFlowFacade ..> TaskBuilder
+TaskFlowFacade ..> TaskTemplates
+TaskFlowFacade ..> SearchStrategy
+TaskFlowFacade ..> SortStrategy
+TaskFlowFacade ..> TaskCommand
+TaskFlowFacade ..> AppSettings : формат и путь
 
 AppSettings o-- IStorageFactory : хранит выбранное семейство
-Task ..> Priority
-Task ..> Status
-TaskFilter ..> Priority
 @enduml
