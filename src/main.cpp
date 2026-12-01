@@ -41,6 +41,7 @@ int main()
         cout << "13 — загрузить из файла старого формата" << endl;
         cout << "14 — включить/выключить автосохранение" << endl;
         cout << "15 — демо: правка задачи не меняет шаблон" << endl;
+        cout << "16 — сменить статус (State)" << endl;
         cout << "0 — выход" << endl;
         cout << "Ваш выбор: ";
 
@@ -109,9 +110,6 @@ int main()
                 getline(cin, desc);
                 cout << "Приоритет (1/2/3) [" << facade.fieldOf(id, "priority") << "]: ";
                 getline(cin, prio);
-                cout << "Статус (1 — новая, 2 — в работе, 3 — готова) ["
-                    << facade.fieldOf(id, "status") << "]: ";
-                getline(cin, status);
                 cout << "Дата [" << facade.fieldOf(id, "date") << "]: ";
                 getline(cin, date);
                 cout << "Теги через запятую: ";
@@ -244,6 +242,20 @@ int main()
                     cout << "  " << (i + 1) << " — " << after[i] << endl;
                 cout << "Список шаблонов не изменился — задача была копией." << endl;
             }
+            else if (choice == 16) 
+            {
+                cout << "Номер задачи: ";
+                int id = readInt();
+                if (!facade.hasTask(id)) 
+                {
+                    cout << "Задача не найдена." << endl;
+                    continue;
+                }
+                cout << "Текущий статус: " << facade.fieldOf(id, "status") << endl;
+                cout << facade.statusActionsText() << endl;
+                cout << "Действие: ";
+                cout << facade.changeStatus(id, readInt()) << endl;
+            } 
             else if (choice == 0)
             {
                 cout << "До встречи!" << endl;
