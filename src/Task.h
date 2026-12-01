@@ -1,3 +1,6 @@
+#pragma once
+
+
 #ifndef TASK_H
 #define TASK_H
 #include <string>
@@ -125,4 +128,34 @@ inline string OverdueState::reopen(Task& t) const {
 inline string OverdueState::markOverdue(Task& t) const {
     return "Задача #" + to_string(t.getId()) + " уже просрочена.";
 }
+
+class SimpleTask : public Task {
+public:
+    SimpleTask() {}
+    string typeName() const { return "обычная"; }
+    string extraInfo() const { return ""; }
+    unique_ptr<Task> clone() const { return unique_ptr<Task>(new SimpleTask(*this)); }
+};
+
+class DeadlineTask : public Task {
+    string deadline_;
+public:
+    DeadlineTask() {}
+    void setDeadline(const string& d) { deadline_ = d; }
+    string getDeadline() const { return deadline_; }
+    string typeName() const { return "со сроком"; }
+    string extraInfo() const { return deadline_; }
+    unique_ptr<Task> clone() const { return unique_ptr<Task>(new DeadlineTask(*this)); }
+};
+
+class RecurringTask : public Task {
+    int intervalDays_;
+public:
+    RecurringTask() : intervalDays_(1) {}
+    int getInterval() const { return intervalDays_; }
+    void setInterval(int n) { intervalDays_ = n; }
+    string typeName() const { return "повторяющаяся"; }
+    string extraInfo() const { return "каждые " + to_string(intervalDays_) + " дн."; }
+    unique_ptr<Task> clone() const { return unique_ptr<Task>(new RecurringTask(*this)); }
+};
 #endif // TASK_H
