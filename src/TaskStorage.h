@@ -60,9 +60,11 @@ inline bool applyTaskLine(TaskList& list, const string& line) {
     if (p >= 1 && p <= 3)
         t->setPriority(p == 1 ? Priority::High :
                        p == 2 ? Priority::Medium : Priority::Low);
+    // ДЗ-8: четыре статуса. Загрузка ставит статус напрямую,
+    // не проверяя переходы: задача восстанавливается такой, какой сохранена
     int st = parseIntSafe(f[6]);
-    t->setStatus(st == 1 ? Status::InProgress :
-                 st == 2 ? Status::Done : Status::New);
+    if (st >= 0 && st <= 3)
+        t->setStatus((Status)st);
     if (t->typeName() == "повторяющаяся") {
         RecurringTask* r = dynamic_cast<RecurringTask*>(t.get());
         if (r) r->setInterval(parseIntSafe(f[7]));
