@@ -1,4 +1,4 @@
-[PATTERNS (2).md](https://github.com/user-attachments/files/35666430/PATTERNS.2.md)
+
 
 # TaskFlow — карта паттернов
 
