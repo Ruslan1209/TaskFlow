@@ -1,15 +1,16 @@
-@startuml
-title TaskFlow — «Удалить задачу → Отменить» (шаг 4)
+
+@startuml 07_seq_undo
+title TaskFlow — «Действие → Отменить» (ДЗ-7/8)
 
 actor Пользователь
 participant "Меню (main.cpp)" as Menu
 participant "TaskFlowFacade\n<<Facade>>" as Facade
 participant "CommandHistory\n<<Invoker>>" as History
-participant "RemoveTaskCommand\n<<ConcreteCommand>>" as Cmd
+participant "Команда\n<<ConcreteCommand>>" as Cmd
 participant "TaskList\n<<Receiver>>" as List
-participant "AutoSaveObserver\nDeadlineObserver\n<<ConcreteObserver>>" as Obs
+participant "Автосохранение /\nДедлайны\n<<ConcreteObserver>>" as Obs
 
-== Пользователь выбирает «Удалить» и вводит номер ==
+== Сценарий А: удаление задачи и отмена (ДЗ-7) ==
 Пользователь -> Menu : пункт 4, номер задачи
 Menu -> Facade : removeTask(id)
 Facade -> List : find(id)
@@ -30,26 +31,45 @@ else задача найдена
   Menu --> Пользователь : вывод
 end
 
-== Пользователь выбирает «Отменить» ==
+== Сценарий Б: смена статуса (ДЗ-8, Command + State) ==
+Пользователь -> Menu : пункт смены статуса, номер, действие 1..4
+Menu -> Facade : changeStatus(id, action)
+Facade -> List : find(id)
+Facade -> Cmd : new ChangeStatusCommand(list, id, action)
+Facade -> History : run(move(cmd))
+History -> Cmd : execute()
+Cmd -> List : find(id)
+Cmd -> Cmd : before_ = t->getStatus()
+note right of Cmd : команда запоминает прежний статус
+Cmd -> List : t->start() / complete() / reopen() / markOverdue()
+note right of List : решение о переходе принимает\nобъект состояния (State):\nнедопустимый переход — отказ
+List -> Obs : onTaskEvent(Changed, task)
+Cmd --> History : сообщение (выполнено или отказ)
+History --> Facade : результат
+Facade --> Menu : сообщение
+Menu --> Пользователь : вывод
+
+== Сценарий Б: отмена смены статуса ==
 Пользователь -> Menu : пункт 11 (Отменить)
 Menu -> Facade : undo()
-alt история пуста
-  History --> Facade : "Отменять нечего."
-else есть выполненные команды
-  Facade -> History : undo()
-  History -> Cmd : undo()
-  Cmd -> List : restoreTask(clone снимка)
-  note right of List : restoreTask возвращает задаче\nпрежний номер и двигает nextId
-  List -> Obs : onTaskEvent(Added, task)
-  Obs --> List : автосохранение срабатывает и здесь
-  Cmd --> History : результат
-  History --> Facade : "Отменено удаление: задача #N возвращена."
-  Facade --> Menu : сообщение
-  Menu --> Пользователь : вывод
+Facade -> History : undo()
+History -> Cmd : undo()
+alt статус не изменился (переход был отклонён)
+  Cmd --> History : "Отменять нечего: статус не изменился."
+else статус изменился
+  Cmd -> List : setStatus(before_)
+  note right of Cmd : undo возвращает прежний статус напрямую,\nбез проверки переходов
+  List -> Obs : onTaskEvent(Changed, task)
+  Cmd --> History : "Отменено: статус возвращён к ..."
 end
+History --> Facade : результат
+Facade --> Menu : сообщение
+Menu --> Пользователь : вывод
 
-note over History, Cmd
+note over History
   После нового действия повтор невозможен:
   run() очищает стек отменённых команд.
+  Повтор (redo) вызывает execute() заново:
+  команда перечитывает текущий статус в before_.
 end note
 @enduml
