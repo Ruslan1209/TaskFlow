@@ -11,12 +11,14 @@ inline string priorityName(Priority p) {
     return "низкий";
 }
 
-enum class Status { New, InProgress, Done };
+enum class Status { New, InProgress, Done, Overdue };
 
 inline string statusName(Status s) {
     if (s == Status::New) return "Новая";
     if (s == Status::InProgress) return "В работе";
-    return "Готова";
+    if (s == Status::Done) return "Готова";
+    return "Просрочена";
 }
 
 #endif // PRIORITY_H
+
