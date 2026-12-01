@@ -1,0 +1,42 @@
+@startuml
+title Диаграмма состояний задачи (паттерн State)
+
+skinparam state {
+    BackgroundColor White
+    BorderColor #2C3E50
+    FontSize 14
+}
+skinparam ArrowColor #2E86C1
+skinparam ArrowFontSize 12
+skinparam titleFontSize 16
+
+state "Новая" as New
+state "В работе" as InWork
+state "Готова" as Done
+state "Просрочена" as Overdue
+
+[*] --> New
+
+New --> InWork : начать (1)
+InWork --> Done : выполнить (2)
+Done --> InWork : вернуть в работу (3)
+
+New --> Overdue : просрочить (4)
+InWork --> Overdue : просрочить (4)
+
+Overdue --> InWork : начать (1)
+Overdue --> Done : выполнить (2)
+
+' Запрещённые переходы - отказ без смены состояния
+New -[#red,dashed]-> Done : ОТКАЗ: выполнить
+Done -[#red,dashed]-> Overdue : ОТКАЗ: просрочить
+Overdue -[#red,dashed]-> New : ОТКАЗ: вернуть
+InWork -[#red,dashed]-> New : ОТКАЗ: начать
+
+note bottom of Done
+    Недопустимый переход не меняет
+    состояние и возвращает сообщение
+    об отказе (класс состояния сам
+    решает, что делать)
+end note
+@enduml
