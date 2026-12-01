@@ -16,6 +16,8 @@
 #include "TaskObservers.h"
 #include "TaskCommand.h"
 #include "LegacyFileAdapter.h"
+#include "TaskStatusCommand.h"
+
 using namespace std;
 
 // Facade: единственная дверь меню во внутренние подсистемы.
@@ -344,6 +346,23 @@ public:
             out.push_back(taskText(list_.find(id)));
         }
         return out;
+    }
+    
+    // --- ДЗ-8: статусы через State. Смена статуса — только через команду ---
+    string statusActionsText() const 
+    {
+        return "Действия: 1 — начать, 2 — выполнить, 3 — вернуть в работу, 4 — отметить просроченной.";
+    }
+
+    string changeStatus(int id, int action) 
+    {
+        Task* t = list_.find(id);
+        if (!t) return "Задача с номером " + to_string(id) + " не найдена.";
+        if (action < 1 || action > 4)
+            return "Действие не понял, введите число от 1 до 4.";
+        unique_ptr<ChangeStatusCommand> cmd(
+            new ChangeStatusCommand(list_, id, action));
+        return history_.run(move(cmd));
     }
 
     // --- пункты 11 и 12: Отменить и Повторить ---
