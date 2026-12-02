@@ -1,6 +1,9 @@
+
 #ifndef TASKSEARCHSTRATEGY_H
 #define TASKSEARCHSTRATEGY_H
 #include <string>
+#include <vector>
+#include <memory>
 #include "Task.h"
 using namespace std;
 
@@ -57,6 +60,32 @@ public:
     explicit TextSearchStrategy(const string& text) : text_(text) {}
     bool matches(const Task& t) const {
         return t.getTitle().find(text_) != string::npos;
+    }
+};
+
+// Composite: составной критерий поиска. Содержит другие критерии
+// (и простые, и такие же составные) и сам является SearchStrategy,
+// поэтому список ищет им так же, как одиночным критерием.
+class AndSearchStrategy : public SearchStrategy {
+    vector<unique_ptr<SearchStrategy>> parts_;
+public:
+    void add(unique_ptr<SearchStrategy> s) { parts_.push_back(move(s)); }
+    bool matches(const Task& t) const {
+        for (size_t i = 0; i < parts_.size(); ++i)
+            if (!parts_[i]->matches(t)) return false;
+        return true;
+    }
+};
+
+// составной критерий «ИЛИ»: задача подходит, если подходит хотя бы один критерий
+class OrSearchStrategy : public SearchStrategy {
+    vector<unique_ptr<SearchStrategy>> parts_;
+public:
+    void add(unique_ptr<SearchStrategy> s) { parts_.push_back(move(s)); }
+    bool matches(const Task& t) const {
+        for (size_t i = 0; i < parts_.size(); ++i)
+            if (parts_[i]->matches(t)) return true;
+        return false;
     }
 };
 #endif // TASKSEARCHSTRATEGY_H
