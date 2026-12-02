@@ -280,6 +280,7 @@ public:
         v.push_back("по дате");
         v.push_back("по диапазону дат");
         v.push_back("по тексту в названии");
+        v.push_back("по сочетанию: тег И приоритет");
         return v;
     }
 
@@ -317,6 +318,34 @@ public:
                 out.push_back("Верхняя дата должна быть ГГГГ-ММ-ДД."); return out;
             }
             s.reset(new DateRangeSearchStrategy(value, value2));
+        }
+        else if (criterion == 6) {
+            // Composite: составной критерий «тег И приоритет».
+            // Собираем дерево из обычных стратегий — список ищет им так же,
+            // как одиночным критерием, разница только внутри критерия.
+            if (value.empty()) { out.push_back("Тег не задан."); return out; }
+            if (value2 == "1") {
+                unique_ptr<AndSearchStrategy> combo(new AndSearchStrategy());
+                combo->add(unique_ptr<SearchStrategy>(new TagSearchStrategy(value)));
+                combo->add(unique_ptr<SearchStrategy>(new PrioritySearchStrategy(Priority::High)));
+                s = move(combo);
+            }
+            else if (value2 == "2") {
+                unique_ptr<AndSearchStrategy> combo(new AndSearchStrategy());
+                combo->add(unique_ptr<SearchStrategy>(new TagSearchStrategy(value)));
+                combo->add(unique_ptr<SearchStrategy>(new PrioritySearchStrategy(Priority::Medium)));
+                s = move(combo);
+            }
+            else if (value2 == "3") {
+                unique_ptr<AndSearchStrategy> combo(new AndSearchStrategy());
+                combo->add(unique_ptr<SearchStrategy>(new TagSearchStrategy(value)));
+                combo->add(unique_ptr<SearchStrategy>(new PrioritySearchStrategy(Priority::Low)));
+                s = move(combo);
+            }
+            else {
+                out.push_back("Приоритет не понял, введите 1, 2 или 3.");
+                return out;
+            }
         }
         else {
             if (value.empty()) { out.push_back("Текст не задан."); return out; }
