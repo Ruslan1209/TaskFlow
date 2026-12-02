@@ -1,5 +1,5 @@
 @startuml
-title Диаграмма состояний задачи (State Pattern)
+title Диаграмма состояний задачи (TaskFlow, паттерн State)
 
 state "Новая" as New
 state "В работе" as InProgress
@@ -7,17 +7,20 @@ state "Готова" as Done
 state "Просрочена" as Overdue
 
 [*] --> New : создание задачи
-New --> InProgress : start()
-InProgress --> Done : complete()
-Done --> InProgress : reopen()
-New --> Overdue : markOverdue()
-InProgress --> Overdue : markOverdue()
 
-note right
-Доступные действия:
-- start() - начать работу
-- complete() - завершить
-- reopen() - возобновить
-- markOverdue() - отметить просроченной
+New --> InProgress : start()
+New --> Overdue : markOverdue()
+InProgress --> Done : complete()
+InProgress --> Overdue : markOverdue()
+Done --> InProgress : reopen()
+Overdue --> InProgress : start()
+Overdue --> Done : complete()
+
+note bottom of Overdue
+  Остальные действия текущий статус
+  отклоняет сообщением (например,
+  start() у Готовой, reopen() у Новой).
+  Правила переходов знает только
+  сам объект-статус — это State.
 end note
 @enduml
