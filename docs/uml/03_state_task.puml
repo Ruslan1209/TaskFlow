@@ -1,32 +1,23 @@
 @startuml
-title Диаграмма состояний задачи (TaskFlow)
+title Диаграмма состояний задачи (State Pattern)
 
 state "Новая" as New
-state "Активна" as Active {
-  state "В работе" as InWork
-  state "Приостановлена" as Paused
-  InWork --> Paused : pause()
-  Paused --> InWork : start()
-}
+state "В работе" as InProgress
+state "Готова" as Done
 state "Просрочена" as Overdue
-state "Выполнена" as Done
-state "Отменена" as Cancelled
-state "В архиве" as Archived
 
-[*] --> New : addTask()\n/ setStatus(NEW)
-New --> Active : start(today)\n[дата не в прошлом]
-Active --> Overdue : check(today)\n[срок прошёл]
-Active --> Done : markDone(today)\n/ setCompletedDate(today)
-Overdue --> Done : markDone(today)\n/ setCompletedDate(today)
-Overdue --> InWork : start(today)
-New --> Cancelled : cancel()
-Active --> Cancelled : cancel()
-Done --> Archived : archive()\n/ saveToStorage()
-Overdue --> Archived : archive()\n/ saveToStorage()
-Cancelled --> Archived : archive()\n/ saveToStorage()
-Archived --> [*]
+[*] --> New : создание задачи
+New --> InProgress : start()
+InProgress --> Done : complete()
+Done --> InProgress : reopen()
+New --> Overdue : markOverdue()
+InProgress --> Overdue : markOverdue()
 
-New : entry / setStatus(NEW)
-Done : entry / setCompletedDate(today)
-Archived : exit / saveToStorage()
+note right
+Доступные действия:
+- start() - начать работу
+- complete() - завершить
+- reopen() - возобновить
+- markOverdue() - отметить просроченной
+end note
 @enduml
